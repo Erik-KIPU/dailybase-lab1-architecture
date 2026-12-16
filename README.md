@@ -148,3 +148,18 @@ docker compose up --build -d
 ```
 
 Подробная таблица кодов и правил валидации: [docs/LAB8.md](docs/LAB8.md).
+
+## ЛР 9 — аутентификация (JWT) и авторизация (RBAC / Ownership)
+
+- Реализованы `POST /api/v1/auth/register` (хэширование `bcrypt`, всегда роль `teacher`), `POST /api/v1/auth/login` (выпуск подписанного HS256 JWT с `sub`, `role`, `iat`, `exp`) и `GET /api/v1/users/me`.
+- Секрет `JWT_SECRET` и `JWT_TTL` загружаются из переменных окружения; публичными оставлены только `/api/v1/health`, `/api/v1/auth/register`, `/api/v1/auth/login`.
+- Изменение справочника предметов доступно только роли `admin` (`403 FORBIDDEN` для `teacher`), а доступ к учащимся и занятиям проверяется по владельцу (`teacher_id`).
+
+Пример авторизованного запроса:
+
+```powershell
+$token = (Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/auth/login -ContentType application/json -Body '{"email":"teacher@example.com","password":"StrongPassword123"}').access_token
+curl.exe -i -H "Authorization: Bearer $token" http://127.0.0.1:8000/api/v1/students
+```
+
+Матрица доступа и детали: [docs/LAB9.md](docs/LAB9.md).

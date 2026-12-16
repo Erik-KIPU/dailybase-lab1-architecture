@@ -58,7 +58,7 @@ class RegisterRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     email: EmailStr = Field(max_length=254)
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=8, max_length=72)
     full_name: str = Field(min_length=1, max_length=200)
 
     @field_validator('full_name')

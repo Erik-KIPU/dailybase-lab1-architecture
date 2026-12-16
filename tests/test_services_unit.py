@@ -5,9 +5,7 @@ import uuid
 from fastapi.testclient import TestClient
 import pytest
 
-from backend.app.api.dependencies import Actor
 from backend.app.domain.errors import ErrConflict, ErrInvalidInput, ErrNotFound
-from backend.app.domain.models import Student, Subject
 from backend.app.infrastructure.clock import FixedWallClock
 from backend.app.main import create_app
 from backend.app.services.lesson_service import LessonService
@@ -18,6 +16,7 @@ from tests.fakes import (
     InMemoryLessonRepo,
     InMemoryStudentRepo,
     InMemorySubjectRepo,
+    auth_header,
     make_test_settings,
 )
 
@@ -152,16 +151,17 @@ def test_http_crud_subjects_and_lessons_lifecycle():
     subjects = InMemorySubjectRepo()
     teacher_id = str(uuid.uuid4())
 
+    settings = make_test_settings()
     app = create_app(
-        make_test_settings(),
+        settings,
         db_checker=FakeDbUp(),
         wall_clock=wall,
         subject_repo=subjects,
         student_repo=students,
         lesson_repo=lessons,
-        default_actor=Actor(user_id=teacher_id, role='admin'),
     )
-    with TestClient(app) as client:
+    headers = auth_header(teacher_id, 'admin', settings=settings, wall_clock=wall)
+    with TestClient(app, headers=headers) as client:
         # P1: Create subject -> 201 + Location
         res_subj = client.post('/api/v1/subjects', json={'name': 'Математика', 'description': 'Профиль'})
         assert res_subj.status_code == 201

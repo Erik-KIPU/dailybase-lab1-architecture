@@ -5,7 +5,6 @@ import uuid
 
 from fastapi.testclient import TestClient
 
-from backend.app.api.dependencies import Actor
 from backend.app.infrastructure.clock import FixedWallClock
 from backend.app.main import create_app
 from tests.fakes import (
@@ -13,6 +12,7 @@ from tests.fakes import (
     InMemoryLessonRepo,
     InMemoryStudentRepo,
     InMemorySubjectRepo,
+    auth_header,
     make_test_settings,
 )
 
@@ -22,25 +22,26 @@ class _BrokenSubjectRepo(InMemorySubjectRepo):
         raise RuntimeError('relation "subjects" does not exist; internal SQL failure')
 
 
-def _make_client(*, subject_repo=None):
+def _make_client(*, subject_repo=None, raise_server_exceptions=True):
     wall = FixedWallClock(datetime(2026, 12, 16, 10, 0, 0, tzinfo=timezone.utc))
     lessons = InMemoryLessonRepo()
     students = InMemoryStudentRepo(lessons)
     subjects = subject_repo or InMemorySubjectRepo()
+    settings = make_test_settings()
     app = create_app(
-        make_test_settings(),
+        settings,
         db_checker=FakeDbUp(),
         wall_clock=wall,
         subject_repo=subjects,
         student_repo=students,
         lesson_repo=lessons,
-        default_actor=Actor(user_id=str(uuid.uuid4()), role='admin'),
     )
-    return app
+    headers = auth_header(str(uuid.uuid4()), 'admin', settings=settings, wall_clock=wall)
+    return TestClient(app, headers=headers, raise_server_exceptions=raise_server_exceptions)
 
 
 def test_multi_field_validation_error_returns_details_and_request_id():
-    with TestClient(_make_client()) as client:
+    with _make_client() as client:
         res = client.post(
             '/api/v1/lessons',
             json={
@@ -60,7 +61,7 @@ def test_multi_field_validation_error_returns_details_and_request_id():
 
 
 def test_cross_field_query_date_range_rejected_with_400():
-    with TestClient(_make_client()) as client:
+    with _make_client() as client:
         res = client.get(
             '/api/v1/lessons',
             params={'from': '2026-12-20T15:00:00Z', 'to': '2026-12-20T10:00:00Z'},
@@ -70,7 +71,7 @@ def test_cross_field_query_date_range_rejected_with_400():
 
 
 def test_unknown_field_and_malformed_json_return_400_malformed_json():
-    with TestClient(_make_client()) as client:
+    with _make_client() as client:
         res_extra = client.post(
             '/api/v1/students',
             json={'full_name': 'Иван', 'role': 'admin'},
@@ -90,7 +91,7 @@ def test_unknown_field_and_malformed_json_return_400_malformed_json():
 
 
 def test_query_limit_and_invalid_path_uuid_return_400():
-    with TestClient(_make_client()) as client:
+    with _make_client() as client:
         res_limit = client.get('/api/v1/subjects', params={'limit': 1000})
         assert res_limit.status_code == 400
         err = res_limit.json()['error']
@@ -104,7 +105,7 @@ def test_query_limit_and_invalid_path_uuid_return_400():
 
 
 def test_not_found_returns_404_unified_format():
-    with TestClient(_make_client()) as client:
+    with _make_client() as client:
         res = client.get(f'/api/v1/subjects/{uuid.uuid4()}')
     assert res.status_code == 404
     err = res.json()['error']
@@ -114,7 +115,7 @@ def test_not_found_returns_404_unified_format():
 
 def test_internal_error_hides_details_and_correlates_request_id(caplog):
     caplog.set_level(logging.ERROR)
-    with TestClient(_make_client(subject_repo=_BrokenSubjectRepo()), raise_server_exceptions=False) as client:
+    with _make_client(subject_repo=_BrokenSubjectRepo(), raise_server_exceptions=False) as client:
         res = client.get(f'/api/v1/subjects/{uuid.uuid4()}')
     assert res.status_code == 500
     req_id = res.headers['x-request-id']

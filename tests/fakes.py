@@ -5,6 +5,21 @@ import uuid
 from backend.app.config.settings import Settings
 from backend.app.domain.errors import ErrAlreadyExists, ErrConflict, ErrNotFound
 from backend.app.domain.models import Lesson, Student, Subject, User
+from backend.app.infrastructure.clock import FixedWallClock
+from backend.app.infrastructure.security import JwtProvider
+
+
+def auth_header(
+    user_id: str,
+    role: str = 'teacher',
+    *,
+    settings: Settings | None = None,
+    wall_clock: FixedWallClock | None = None,
+) -> dict[str, str]:
+    cfg = settings or make_test_settings()
+    clock = wall_clock or FixedWallClock(datetime(2026, 12, 16, 10, 0, 0, tzinfo=timezone.utc))
+    token = JwtProvider(cfg.jwt_secret, cfg.jwt_ttl, clock).generate_token(user_id, role)
+    return {'Authorization': f'Bearer {token}'}
 
 
 class FakeDbUp:

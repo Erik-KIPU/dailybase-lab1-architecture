@@ -6,6 +6,7 @@ import uuid
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 request_id_ctx: ContextVar[str] = ContextVar('request_id', default='-')
+user_id_ctx: ContextVar[str] = ContextVar('user_id', default='-')
 
 
 class RequestIdLogFilter(logging.Filter):
@@ -57,6 +58,7 @@ class RequestIdMiddleware:
         req_id = incoming_id or str(uuid.uuid4())
         scope.setdefault('state', {})['request_id'] = req_id
         token = request_id_ctx.set(req_id)
+        uid_token = user_id_ctx.set('-')
 
         async def send_with_request_id(message: Message) -> None:
             if message['type'] == 'http.response.start':
@@ -69,4 +71,5 @@ class RequestIdMiddleware:
         try:
             await self.app(scope, receive, send_with_request_id)
         finally:
+            user_id_ctx.reset(uid_token)
             request_id_ctx.reset(token)

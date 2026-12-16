@@ -3,7 +3,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from backend.app.api.dependencies import get_subject_service
+from backend.app.api.dependencies import Actor, get_current_actor, get_subject_service, require_admin
 from backend.app.api.schemas import (
     SubjectCreateRequest,
     SubjectListResponse,
@@ -28,6 +28,7 @@ def _to_response(subject: Subject) -> SubjectResponse:
 
 @router.get('', response_model=SubjectListResponse, operation_id='get_subjects', summary='Список предметов')
 def list_subjects(
+    _actor: Annotated[Actor, Depends(get_current_actor)],
     service: Annotated[SubjectService, Depends(get_subject_service)],
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
@@ -51,6 +52,7 @@ def list_subjects(
 def create_subject(
     payload: SubjectCreateRequest,
     response: Response,
+    _admin: Annotated[Actor, Depends(require_admin)],
     service: Annotated[SubjectService, Depends(get_subject_service)],
 ) -> SubjectResponse:
     created = service.create(name=payload.name, description=payload.description)
@@ -61,6 +63,7 @@ def create_subject(
 @router.get('/{id}', response_model=SubjectResponse, operation_id='get_subjects_id', summary='Получить предмет')
 def get_subject(
     id: UUID,
+    _actor: Annotated[Actor, Depends(get_current_actor)],
     service: Annotated[SubjectService, Depends(get_subject_service)],
 ) -> SubjectResponse:
     return _to_response(service.get(str(id)))
@@ -70,6 +73,7 @@ def get_subject(
 def replace_subject(
     id: UUID,
     payload: SubjectReplaceRequest,
+    _admin: Annotated[Actor, Depends(require_admin)],
     service: Annotated[SubjectService, Depends(get_subject_service)],
 ) -> SubjectResponse:
     updated = service.replace(str(id), name=payload.name, description=payload.description)
@@ -80,6 +84,7 @@ def replace_subject(
 def patch_subject(
     id: UUID,
     payload: SubjectPatchRequest,
+    _admin: Annotated[Actor, Depends(require_admin)],
     service: Annotated[SubjectService, Depends(get_subject_service)],
 ) -> SubjectResponse:
     kwargs = {field: getattr(payload, field) for field in payload.model_fields_set}
@@ -95,6 +100,7 @@ def patch_subject(
 )
 def delete_subject(
     id: UUID,
+    _admin: Annotated[Actor, Depends(require_admin)],
     service: Annotated[SubjectService, Depends(get_subject_service)],
 ) -> Response:
     service.delete(str(id))

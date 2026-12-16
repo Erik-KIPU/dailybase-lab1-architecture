@@ -4,7 +4,7 @@ import logging
 
 from fastapi import FastAPI
 
-from backend.app.api.dependencies import Actor
+from backend.app.api.auth import auth_router, users_router
 from backend.app.api.error_handlers import register_exception_handlers
 from backend.app.api.health import router as health_router
 from backend.app.api.lessons import router as lessons_router
@@ -15,6 +15,7 @@ from backend.app.config.settings import Settings
 from backend.app.domain.health import DatabaseChecker, WallClock
 from backend.app.infrastructure.clock import MonotonicClock, SystemWallClock
 from backend.app.infrastructure.database import DatabasePool
+from backend.app.infrastructure.security import JwtProvider, PasswordHasher
 from backend.app.repositories.interfaces import (
     LessonRepository,
     StudentRepository,
@@ -27,6 +28,7 @@ from backend.app.repositories.postgres import (
     PostgresSubjectRepo,
     PostgresUserRepo,
 )
+from backend.app.services.auth_service import AuthService
 from backend.app.services.health import HealthService
 from backend.app.services.lesson_service import LessonService
 from backend.app.services.student_service import StudentService
@@ -44,7 +46,6 @@ def create_app(
     subject_repo: SubjectRepository | None = None,
     student_repo: StudentRepository | None = None,
     lesson_repo: LessonRepository | None = None,
-    default_actor: Actor | None = None,
 ) -> FastAPI:
     config = settings if settings is not None else Settings()
 
@@ -69,8 +70,11 @@ def create_app(
         stud_repo = student_repo or (PostgresStudentRepo(pool.pool) if pool is not None else None)
         les_repo = lesson_repo or (PostgresLessonRepo(pool.pool) if pool is not None else None)
 
+        jwt_provider = JwtProvider(config.jwt_secret, config.jwt_ttl, resolved_wall)
+        password_hasher = PasswordHasher()
+
         app.state.db_pool = pool
-        app.state.default_actor = default_actor
+        app.state.jwt_provider = jwt_provider
         app.state.user_repo = u_repo
         app.state.subject_repo = subj_repo
         app.state.student_repo = stud_repo
@@ -84,6 +88,8 @@ def create_app(
             resolved_wall,
             checker,
         )
+        if u_repo is not None:
+            app.state.auth_service = AuthService(u_repo, password_hasher, jwt_provider)
         if subj_repo is not None:
             app.state.subject_service = SubjectService(subj_repo)
         if stud_repo is not None:
@@ -106,6 +112,8 @@ def create_app(
     app.add_middleware(RequestIdMiddleware)
     register_exception_handlers(app)
     app.include_router(health_router)
+    app.include_router(auth_router)
+    app.include_router(users_router)
     app.include_router(subjects_router)
     app.include_router(students_router)
     app.include_router(lessons_router)
