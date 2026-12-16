@@ -105,3 +105,16 @@ docker logs dailybase-lab4
 docker stop dailybase-lab4
 docker rm dailybase-lab4
 ```
+
+## Лабораторная работа №5 — PostgreSQL, миграции и Docker Compose
+
+Схема ключевых таблиц (`users`, `subjects`, `students`, `lessons`) переведена в 3NF-миграцию `migrations/000001_init_schema.{up,down}.sql`, добавлены ограниченный пул соединений `psycopg_pool` с повторными попытками подключения при старте и оркестрация сервисов `db`, `migrate` и `app` в [docker-compose.yml](docker-compose.yml).
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build -d
+docker compose ps -a
+curl.exe -i http://127.0.0.1:8000/api/v1/health
+```
+
+Подробности, проверка отката миграций и сохранности данных: [docs/LAB5.md](docs/LAB5.md).

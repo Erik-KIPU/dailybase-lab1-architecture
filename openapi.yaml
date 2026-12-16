@@ -713,13 +713,13 @@ paths:
       tags:
       - Health
       operationId: get_health
-      summary: Проверка работоспособности процесса
-      description: Реализовано в лабораторной №3. Публичный liveness; не readiness.
-        Uptime измеряется монотонными часами от старта экземпляра приложения.
+      summary: Диагностика работоспособности приложения и PostgreSQL
+      description: Проверяет работу процесса и доступность PostgreSQL (SELECT 1).
+        Возвращает 200 OK (UP) при доступной БД и 503 Service Unavailable (DOWN) при потере связи.
       security: []
       responses:
         '200':
-          description: Приложение отвечает
+          description: Приложение и БД доступны
           headers:
             Cache-Control:
               schema:
@@ -732,11 +732,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
               example:
-                status: pass
+                status: UP
+                db: UP
                 app_name: Dailybase Learning Platform API
                 version: 1.0.0
                 environment: development
                 uptime_seconds: 12.345
+                timestamp: '2026-12-16T19:30:00Z'
+        '503':
+          description: База данных недоступна
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum:
+                - no-store
+              description: Ответ не должен кэшироваться
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+              example:
+                status: DOWN
+                db: DOWN
+                app_name: Dailybase Learning Platform API
+                version: 1.0.0
+                environment: development
+                uptime_seconds: 12.345
+                timestamp: '2026-12-16T19:30:00Z'
 components:
   securitySchemes:
     bearerAuth:
@@ -1310,15 +1333,23 @@ components:
       additionalProperties: false
       required:
       - status
+      - db
       - app_name
       - version
       - environment
       - uptime_seconds
+      - timestamp
       properties:
         status:
           type: string
           enum:
-          - pass
+          - UP
+          - DOWN
+        db:
+          type: string
+          enum:
+          - UP
+          - DOWN
         app_name:
           type: string
         version:
@@ -1333,6 +1364,9 @@ components:
           type: number
           minimum: 0
           description: Секунды с запуска экземпляра приложения
+        timestamp:
+          type: string
+          format: date-time
   responses:
     BadRequest:
       description: Неверный JSON, формат или значение параметра
