@@ -520,6 +520,37 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /lessons/{id}/cancel:
+    parameters:
+    - $ref: '#/components/parameters/ResourceId'
+    post:
+      tags:
+      - Lessons
+      operationId: post_lessons_id_cancel
+      summary: Отменить занятие
+      description: Переводит запланированное занятие в статус cancelled. Повторная отмена
+        или отмена начавшегося/терминального занятия возвращает 409.
+      x-roles:
+      - teacher
+      responses:
+        '200':
+          description: Занятие отменено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /subjects:
     get:
       tags:

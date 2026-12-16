@@ -124,3 +124,16 @@ curl.exe -i http://127.0.0.1:8000/api/v1/health
 Реализованы доменные модели и ошибки (`backend/app/domain/models.py`, `errors.py`), интерфейсы репозиториев (`backend/app/repositories/interfaces.py`) и параметризованные PostgreSQL-репозитории для `users`, `subjects`, `students`, `lessons` с преобразованием `SQLSTATE` (`23505`, `23503`, `23514`, `22P02`) и транзакционной проверкой пересечения расписания (`FOR UPDATE`).
 
 Подробности и запуск интеграционных тестов: [docs/LAB6.md](docs/LAB6.md).
+
+## ЛР 7 — сервисный слой и CRUD REST API
+
+Реализованы сервисы `SubjectService`, `StudentService`, `LessonService` с внедрением зависимостей и `WallClock`, а также эндпоинты `/api/v1/subjects`, `/api/v1/students`, `/api/v1/lessons` и `POST /api/v1/lessons/{id}/cancel` с заголовком `Location` при создании (`201`) и единым преобразованием доменных ошибок.
+
+Запуск через Docker Compose и прогон модульных тестов:
+
+```powershell
+docker compose up --build -d
+.\.venv\Scripts\python.exe -m pytest -v
+```
+
+Подробная таблица бизнес-правил: [docs/LAB7.md](docs/LAB7.md).

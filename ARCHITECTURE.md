@@ -335,6 +335,7 @@ API создаёт задачу в Redis, worker обрабатывает её �
 | GET | `/api/v1/lessons/{id}` | Получить занятие | teacher | 200 |
 | PUT | `/api/v1/lessons/{id}` | Полностью обновить занятие | teacher | 200 |
 | PATCH | `/api/v1/lessons/{id}` | Частично обновить занятие | teacher | 200 |
+| POST | `/api/v1/lessons/{id}/cancel` | Отменить занятие | teacher | 200 |
 | DELETE | `/api/v1/lessons/{id}` | Удалить занятие | teacher | 204 |
 | GET | `/api/v1/subjects` | Список предметов | teacher, admin | 200 |
 | POST | `/api/v1/subjects` | Создать предмет | admin | 201 |
