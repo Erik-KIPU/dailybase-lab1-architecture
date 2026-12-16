@@ -118,3 +118,9 @@ curl.exe -i http://127.0.0.1:8000/api/v1/health
 ```
 
 Подробности, проверка отката миграций и сохранности данных: [docs/LAB5.md](docs/LAB5.md).
+
+## Лабораторная работа №6 — слой доступа к данным (Repository)
+
+Реализованы доменные модели и ошибки (`backend/app/domain/models.py`, `errors.py`), интерфейсы репозиториев (`backend/app/repositories/interfaces.py`) и параметризованные PostgreSQL-репозитории для `users`, `subjects`, `students`, `lessons` с преобразованием `SQLSTATE` (`23505`, `23503`, `23514`, `22P02`) и транзакционной проверкой пересечения расписания (`FOR UPDATE`).
+
+Подробности и запуск интеграционных тестов: [docs/LAB6.md](docs/LAB6.md).

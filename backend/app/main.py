@@ -9,6 +9,12 @@ from backend.app.config.settings import Settings
 from backend.app.domain.health import DatabaseChecker
 from backend.app.infrastructure.clock import MonotonicClock, SystemWallClock
 from backend.app.infrastructure.database import DatabasePool
+from backend.app.repositories.postgres import (
+    PostgresLessonRepo,
+    PostgresStudentRepo,
+    PostgresSubjectRepo,
+    PostgresUserRepo,
+)
 from backend.app.services.health import HealthService
 
 logger = logging.getLogger('dailybase.app')
@@ -35,6 +41,10 @@ def create_app(
             )
             pool.connect()
             checker = pool
+            app.state.user_repo = PostgresUserRepo(pool.pool)
+            app.state.subject_repo = PostgresSubjectRepo(pool.pool)
+            app.state.student_repo = PostgresStudentRepo(pool.pool)
+            app.state.lesson_repo = PostgresLessonRepo(pool.pool)
 
         app.state.db_pool = pool
         app.state.health_service = HealthService(
