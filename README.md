@@ -1,165 +1,112 @@
-# Платформа индивидуальной траектории обучения
+# Платформа индивидуальной траектории обучения (Dailybase)
 
-Результаты лабораторных работ №1–4 по проекту платформы для преподавателей и репетиторов.
+Сквозной backend-сервис платформы для преподавателей и репетиторов (`teacher-first` CRM + LMS): ведение учащихся, расписание занятий с контролем пересечений, справочник предметов, аутентификация JWT, ролевая модель доступа (`teacher` / `admin`), диагностика БД и наблюдаемость.
 
-Платформа помогает вести учащихся, планировать занятия, хранить учебные материалы, выдавать домашние задания, проводить тестирование и анализировать прогресс. На основании накопленных результатов система формирует рекомендации и помогает корректировать индивидуальную траекторию обучения.
+---
 
-## Лабораторная работа №1
+## Архитектура и технологический стек
 
-В репозитории представлены:
+Подробная архитектура, C4 Container, 3NF ER-диаграмма и спецификация ролей описаны в [ARCHITECTURE.md](ARCHITECTURE.md).
 
-- [ARCHITECTURE.md](ARCHITECTURE.md) — архитектурный отчёт;
-- [C4 Container diagram](docs/c4-container.mmd) — исходник диаграммы контейнеров;
-- [ER diagram](docs/erd.mmd) — исходник ER-диаграммы базы данных;
-- [план разработки](PLAN.md) — расширенный план реализации проекта.
+- **Язык и фреймворк:** Python 3.11, FastAPI, Uvicorn, Pydantic v2 (`extra='forbid'`), `pydantic-settings`.
+- **База данных и миграции:** PostgreSQL 16 (`psycopg 3` + `psycopg_pool`), версионируемые SQL-миграции (`golang-migrate`, [migrations/](migrations/)).
+- **Безопасность:** `bcrypt` (адаптивное солёное хэширование паролей), `PyJWT` (`HS256`), RBAC и проверка владения ресурсом (`Ownership`).
+- **Наблюдаемость и контракт:** `X-Request-ID`, структурированные JSON access-логи, диагностический `GET /api/v1/health` (`SELECT 1`), контракт [openapi.yaml](openapi.yaml) (OpenAPI 3.0.3).
+- **Контейнеризация и CI:** Docker, Docker Compose (`db`, `migrate`, `app`), GitHub Actions ([checks.yml](.github/workflows/checks.yml)).
 
-## Основные роли
+### Слои приложения
 
-- **Преподаватель** — работает с учащимися, занятиями, учебными планами, материалами, заданиями, тестами и аналитикой.
-- **Администратор** — управляет пользователями, ролями, предметами, заданиями и общими учебными планами.
-
-Личный кабинет учащегося в первую версию проекта не входит и может быть добавлен отдельным этапом.
-
-## Технологический контур
-
-- Frontend: React + TypeScript;
-- Backend: FastAPI + Python;
-- Database: PostgreSQL;
-- фоновые задачи: Redis и worker;
-- файлы: MinIO или S3-совместимое хранилище;
-- уведомления: Telegram Bot API и SMTP;
-- развёртывание: Docker Compose;
-- API: REST и OpenAPI.
-
-## Архитектурный подход
-
-Первая версия строится как модульный монолит: React-клиент обращается к FastAPI REST API, а backend работает с PostgreSQL и объектным хранилищем. Redis используется для очереди фоновых задач, включая отправку уведомлений. Такое решение сохраняет простоту разработки и позволяет выделить worker без преждевременного перехода к микросервисам.
-
-Подробные сценарии, сущности, ограничения и диаграммы находятся в [ARCHITECTURE.md](ARCHITECTURE.md).
-
-## Лабораторная работа №2 — REST API и OpenAPI
-
-- [openapi.yaml](openapi.yaml) — OpenAPI 3.0.3, аутентификация и CRUD учащихся, занятий и предметов.
-- [REST API Specs](ARCHITECTURE.md#11-rest-api-specs--лабораторная-работа-2) — таблица методов, ролей и кодов ответа.
-- [Инструкция и контрольные вопросы](docs/LAB2.md).
-- [Swagger UI](docs/swagger.html) — локальная интерактивная документация.
-
-Просмотр: `python -m http.server 8080 --bind 127.0.0.1`, затем открыть
-`http://127.0.0.1:8080/docs/swagger.html`. Это сервер документации, а не backend API.
-
-## Лабораторная работа №3 — каркас FastAPI
-
-Реализованы слои API, сервиса и доменной модели, адаптер часов, конфигурация окружения и публичный GET /api/v1/health. PostgreSQL и бизнес-операции из проектного контракта пока не реализованы.
-
-Быстрый запуск из корня репозитория в PowerShell (Python 3.10+):
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-Copy-Item .env.example .env
-.\.venv\Scripts\python.exe -m backend.app
+```text
+backend/app/
+├── api/            # HTTP-роутеры, DTO (Pydantic), middleware (RequestId, AccessLog), error_handlers
+├── services/       # Бизнес-правила, проверка владения и переходов статусов (без SQL и HTTP)
+├── domain/         # Доменные сущности, доменные ошибки, протоколы часов и проверок БД
+├── repositories/   # Интерфейсы репозиториев и параметризованные PostgreSQL-реализации
+├── infrastructure/ # ConnectionPool с ретраями, PasswordHasher (bcrypt), JwtProvider, Clock
+└── config/         # Типизированная загрузка и валидация переменных окружения (Settings)
 ```
 
-Копировать .env.example нужно только при первом запуске. В локальном .env настраиваются APP_NAME, APP_VERSION, APP_ENV, HTTP_HOST, HTTP_PORT.
+---
 
-- [Health check](http://127.0.0.1:8000/api/v1/health).
-- [Swagger реализованного backend](http://127.0.0.1:8000/docs).
-- [Подробный отчёт, проверки и ответы для защиты](docs/LAB3.md).
+## Переменные окружения
 
-Тестирование:
+Шаблон находится в [.env.example](.env.example). Рабочий `.env` в Git не публикуется.
+
+| Переменная | Назначение | Пример / По умолчанию |
+|---|---|---|
+| `APP_NAME` | Имя сервиса | `Dailybase Learning Platform API` |
+| `APP_VERSION` | Версия API | `1.0.0` |
+| `APP_ENV` | Среда выполнения (`development` / `test` / `production`) | `development` |
+| `HTTP_HOST` / `HTTP_PORT` | Адрес и порт HTTP-сервера | `127.0.0.1` / `8000` |
+| `DB_HOST` / `DB_PORT` | Хост и порт PostgreSQL (в Compose: `db:5432`) | `127.0.0.1` / `5432` |
+| `DB_HOST_PORT` | Порт PostgreSQL на хост-машине | `5432` |
+| `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Учётные данные и имя БД (обязательные) | `dailybase_user`, `...`, `dailybase_db` |
+| `DB_MAX_CONNS` | Максимальный размер пула соединений | `10` |
+| `JWT_SECRET` | Секретный ключ подписи JWT (обязательный, ≥ 16 символов) | задаётся в `.env` |
+| `JWT_TTL` | Время жизни access-токена (секунды) | `3600` |
+
+---
+
+## Быстрый запуск через Docker Compose (с чистого листа)
+
+```powershell
+Copy-Item .env.example .env
+docker compose down -v
+docker compose up --build -d
+docker compose ps -a
+```
+
+Автоматически поднимается PostgreSQL 16 (`db`), накатываются миграции `migrations/000001_init_schema.up.sql` (`migrate`), после чего стартует API (`app`) на `http://127.0.0.1:8000`.
+
+### Примеры запросов (`curl`)
+
+```powershell
+# 1. Диагностика сервиса и БД (200 UP / 503 DOWN)
+curl.exe -i http://127.0.0.1:8000/api/v1/health
+
+# 2. Регистрация преподавателя (201 Created)
+curl.exe -i -X POST http://127.0.0.1:8000/api/v1/auth/register -H "Content-Type: application/json" -d '{"email":"teacher@dailybase.edu","password":"StrongPassword123","full_name":"Елена Соколова"}'
+
+# 3. Вход и получение JWT (200 OK)
+curl.exe -s -X POST http://127.0.0.1:8000/api/v1/auth/login -H "Content-Type: application/json" -d '{"email":"teacher@dailybase.edu","password":"StrongPassword123"}'
+
+# 4. Создание учащегося с Bearer-токеном (201 Created + Location)
+curl.exe -i -X POST http://127.0.0.1:8000/api/v1/students -H "Authorization: Bearer <TOKEN>" -H "Content-Type: application/json" -d '{"full_name":"Артём Волков","grade_or_course":"11 класс"}'
+```
+
+- Интерактивный Swagger реализованного API: `http://127.0.0.1:8000/docs`.
+- Локальная документация контракта из ЛР2: [docs/swagger.html](docs/swagger.html).
+
+---
+
+## Запуск тестов и проверка контракта OpenAPI
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest -q
 .\.venv\Scripts\python.exe scripts/validate_openapi.py
-```
-
-GitHub Actions запускает эти проверки на push и pull request.
-
-## Лабораторная работа №4 — Docker
-
-Каркас backend из ЛР3 упакован в образ на основе `python:3.11-slim`.
-В корне находятся [Dockerfile](Dockerfile) и [.dockerignore](.dockerignore).
-
-При запущенном Docker Desktop в режиме Linux containers выполните из корня репозитория:
-
-```powershell
-docker build -t dailybase-backend:lab4 .
-docker images dailybase-backend
-docker run --name dailybase-lab4 -d -p 127.0.0.1:8084:8000 -e HTTP_HOST=0.0.0.0 -e HTTP_PORT=8000 -e APP_ENV=production dailybase-backend:lab4
-curl.exe http://127.0.0.1:8084/api/v1/health
-docker logs dailybase-lab4
-```
-
-- [Health контейнера](http://127.0.0.1:8084/api/v1/health).
-- [Swagger контейнера](http://127.0.0.1:8084/docs).
-- [Отчёт, порядок демонстрации и пять контрольных вопросов](docs/LAB4.md).
-
-Порт `8084` на компьютере перенаправляется на `8000` внутри контейнера;
-`8080` остаётся доступным для документации ЛР2. Настройки передаются при запуске,
-локальный `.env` в образ не включается.
-
-Остановка и удаление контейнера (образ сохраняется):
-
-```powershell
-docker stop dailybase-lab4
-docker rm dailybase-lab4
-```
-
-## Лабораторная работа №5 — PostgreSQL, миграции и Docker Compose
-
-Схема ключевых таблиц (`users`, `subjects`, `students`, `lessons`) переведена в 3NF-миграцию `migrations/000001_init_schema.{up,down}.sql`, добавлены ограниченный пул соединений `psycopg_pool` с повторными попытками подключения при старте и оркестрация сервисов `db`, `migrate` и `app` в [docker-compose.yml](docker-compose.yml).
-
-```powershell
-Copy-Item .env.example .env
-docker compose up --build -d
-docker compose ps -a
-curl.exe -i http://127.0.0.1:8000/api/v1/health
-```
-
-Подробности, проверка отката миграций и сохранности данных: [docs/LAB5.md](docs/LAB5.md).
-
-## Лабораторная работа №6 — слой доступа к данным (Repository)
-
-Реализованы доменные модели и ошибки (`backend/app/domain/models.py`, `errors.py`), интерфейсы репозиториев (`backend/app/repositories/interfaces.py`) и параметризованные PostgreSQL-репозитории для `users`, `subjects`, `students`, `lessons` с преобразованием `SQLSTATE` (`23505`, `23503`, `23514`, `22P02`) и транзакционной проверкой пересечения расписания (`FOR UPDATE`).
-
-Подробности и запуск интеграционных тестов: [docs/LAB6.md](docs/LAB6.md).
-
-## ЛР 7 — сервисный слой и CRUD REST API
-
-Реализованы сервисы `SubjectService`, `StudentService`, `LessonService` с внедрением зависимостей и `WallClock`, а также эндпоинты `/api/v1/subjects`, `/api/v1/students`, `/api/v1/lessons` и `POST /api/v1/lessons/{id}/cancel` с заголовком `Location` при создании (`201`) и единым преобразованием доменных ошибок.
-
-Запуск через Docker Compose и прогон модульных тестов:
-
-```powershell
-docker compose up --build -d
 .\.venv\Scripts\python.exe -m pytest -v
 ```
 
-Подробная таблица бизнес-правил: [docs/LAB7.md](docs/LAB7.md).
-
-## ЛР 8 — валидация и централизованная обработка ошибок
-
-- Все входные DTO используют `ConfigDict(extra='forbid')` (защита от неизвестных полей / mass assignment), ограничения длины/диапазонов и проверки связей полей (`from < to`, часовой пояс `starts_at`, непустой `PATCH`).
-- Все ошибки (включая `RequestValidationError` и неперехваченные `500`) обрабатываются в одном месте ([backend/app/api/error_handlers.py](backend/app/api/error_handlers.py)) в формате `{"error": {"code", "message", "details", "requestId", "timestamp"}}` с заголовком `X-Request-ID`.
+Для запуска интеграционных тестов репозиториев на живой тестовой PostgreSQL БД задайте `TEST_DATABASE_URL`:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest tests/test_validation_errors.py -v
+$env:TEST_DATABASE_URL="postgresql://dailybase_user:change_me_alphanumeric@127.0.0.1:5432/dailybase_test?sslmode=disable"
+.\.venv\Scripts\python.exe -m pytest tests/test_repositories_integration.py -v
 ```
 
-Подробная таблица кодов и правил валидации: [docs/LAB8.md](docs/LAB8.md).
+---
 
-## ЛР 9 — аутентификация (JWT) и авторизация (RBAC / Ownership)
+## Отчёты по лабораторным работам (ЛР №1–10)
 
-- Реализованы `POST /api/v1/auth/register` (хэширование `bcrypt`, всегда роль `teacher`), `POST /api/v1/auth/login` (выпуск подписанного HS256 JWT с `sub`, `role`, `iat`, `exp`) и `GET /api/v1/users/me`.
-- Секрет `JWT_SECRET` и `JWT_TTL` загружаются из переменных окружения; публичными оставлены только `/api/v1/health`, `/api/v1/auth/register`, `/api/v1/auth/login`.
-- Изменение справочника предметов доступно только роли `admin` (`403 FORBIDDEN` для `teacher`), а доступ к учащимся и занятиям проверяется по владельцу (`teacher_id`).
-
-Пример авторизованного запроса:
-
-```powershell
-$token = (Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/auth/login -ContentType application/json -Body '{"email":"teacher@example.com","password":"StrongPassword123"}').access_token
-curl.exe -i -H "Authorization: Bearer $token" http://127.0.0.1:8000/api/v1/students
-```
-
-Матрица доступа и детали: [docs/LAB9.md](docs/LAB9.md).
+| Работа | Содержание | Документ / Артефакт |
+|---|---|---|
+| ЛР 1 | Архитектура, роли, Use Cases, C4 Container, ERD 3NF, план | [ARCHITECTURE.md](ARCHITECTURE.md), [PLAN.md](PLAN.md) |
+| ЛР 2 | Проектный контракт REST API (OpenAPI 3.0.3) и Swagger UI | [openapi.yaml](openapi.yaml), [docs/LAB2.md](docs/LAB2.md) |
+| ЛР 3 | Слоистый каркас FastAPI, настройки, модульные и контрактные тесты | [docs/LAB3.md](docs/LAB3.md) |
+| ЛР 4 | Контейнеризация backend (`Dockerfile`, `.dockerignore`, `appuser`) | [Dockerfile](Dockerfile), [docs/LAB4.md](docs/LAB4.md) |
+| ЛР 5 | Миграции PostgreSQL, пул соединений с ретраями и `docker-compose.yml` | [docker-compose.yml](docker-compose.yml), [docs/LAB5.md](docs/LAB5.md) |
+| ЛР 6 | Слой доступа к данным (Repository), `SQLSTATE` → доменные ошибки, `FOR UPDATE` | [docs/LAB6.md](docs/LAB6.md) |
+| ЛР 7 | Сервисный слой (`Subject`, `Student`, `Lesson`) и CRUD REST API | [docs/LAB7.md](docs/LAB7.md) |
+| ЛР 8 | Декларативная валидация DTO, `X-Request-ID`, централизованный обработчик ошибок | [docs/LAB8.md](docs/LAB8.md) |
+| ЛР 9 | JWT-аутентификация (`bcrypt`, `PyJWT`), RBAC и проверка владения ресурсом | [docs/LAB9.md](docs/LAB9.md) |
+| ЛР 10 | Наблюдаемость (`AccessLogMiddleware`, `/health` БД), сквозной E2E-тест, сборка | [docs/LAB10.md](docs/LAB10.md) |

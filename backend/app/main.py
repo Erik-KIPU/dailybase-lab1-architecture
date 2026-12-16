@@ -8,7 +8,7 @@ from backend.app.api.auth import auth_router, users_router
 from backend.app.api.error_handlers import register_exception_handlers
 from backend.app.api.health import router as health_router
 from backend.app.api.lessons import router as lessons_router
-from backend.app.api.middleware import RequestIdMiddleware, configure_logging
+from backend.app.api.middleware import AccessLogMiddleware, RequestIdMiddleware, configure_logging
 from backend.app.api.students import router as students_router
 from backend.app.api.subjects import router as subjects_router
 from backend.app.config.settings import Settings
@@ -109,6 +109,8 @@ def create_app(
         lifespan=lifespan,
     )
     configure_logging()
+    # Registered inner-to-outer: RequestIdMiddleware wraps AccessLogMiddleware
+    app.add_middleware(AccessLogMiddleware)
     app.add_middleware(RequestIdMiddleware)
     register_exception_handlers(app)
     app.include_router(health_router)

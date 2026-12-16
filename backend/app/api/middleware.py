@@ -1,12 +1,16 @@
-"""ASGI middleware for X-Request-ID propagation and logging correlation."""
+"""ASGI middlewares for X-Request-ID correlation and structured HTTP access logging."""
 from contextvars import ContextVar
+import json
 import logging
+import time
 import uuid
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 request_id_ctx: ContextVar[str] = ContextVar('request_id', default='-')
 user_id_ctx: ContextVar[str] = ContextVar('user_id', default='-')
+
+access_logger = logging.getLogger('dailybase.access')
 
 
 class RequestIdLogFilter(logging.Filter):
@@ -73,3 +77,45 @@ class RequestIdMiddleware:
         finally:
             user_id_ctx.reset(uid_token)
             request_id_ctx.reset(token)
+
+
+class AccessLogMiddleware:
+    """Emit structured JSON access logs without ever recording Authorization headers, tokens, or bodies."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope['type'] != 'http':
+            await self.app(scope, receive, send)
+            return
+
+        start_ns = time.perf_counter_ns()
+        status_code = 500
+
+        async def send_wrapper(message: Message) -> None:
+            nonlocal status_code
+            if message['type'] == 'http.response.start':
+                status_code = int(message['status'])
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_wrapper)
+        finally:
+            latency_ms = round((time.perf_counter_ns() - start_ns) / 1_000_000, 3)
+            state = scope.get('state', {})
+            req_id = state.get('request_id') or request_id_ctx.get()
+            actor = state.get('actor')
+            actor_id = getattr(actor, 'user_id', None) if actor is not None else None
+            if not actor_id:
+                ctx_uid = user_id_ctx.get()
+                actor_id = ctx_uid if ctx_uid and ctx_uid != '-' else None
+            payload = {
+                'requestId': req_id,
+                'method': scope.get('method', ''),
+                'path': scope.get('path', ''),
+                'status': status_code,
+                'latency_ms': latency_ms,
+                'userId': actor_id,
+            }
+            access_logger.info(json.dumps(payload, ensure_ascii=False))
