@@ -3,7 +3,14 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+
+
+def _require_non_blank(value: str) -> str:
+    cleaned = value.strip()
+    if not cleaned:
+        raise ValueError('must not be blank')
+    return cleaned
 
 
 # ==================== HEALTH ====================
@@ -54,6 +61,11 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     full_name: str = Field(min_length=1, max_length=200)
 
+    @field_validator('full_name')
+    @classmethod
+    def validate_full_name(cls, v: str) -> str:
+        return _require_non_blank(v)
+
 
 class LoginRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -88,12 +100,22 @@ class SubjectCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=150)
     description: str | None = Field(default=None, max_length=4000)
 
+    @field_validator('name')
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        return _require_non_blank(v)
+
 
 class SubjectReplaceRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
     name: str = Field(min_length=1, max_length=150)
     description: str | None = Field(max_length=4000)
+
+    @field_validator('name')
+    @classmethod
+    def validate_name(cls, v: str) -> str:
+        return _require_non_blank(v)
 
 
 class SubjectPatchRequest(BaseModel):
@@ -102,6 +124,11 @@ class SubjectPatchRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=150)
     description: str | None = Field(default=None, max_length=4000)
     is_active: bool | None = None
+
+    @field_validator('name')
+    @classmethod
+    def validate_name(cls, v: str | None) -> str | None:
+        return _require_non_blank(v) if v is not None else None
 
     @model_validator(mode='after')
     def check_non_empty(self) -> 'SubjectPatchRequest':
@@ -145,6 +172,11 @@ class StudentCreateRequest(BaseModel):
     goals: str | None = Field(default=None, max_length=4000)
     notes: str | None = Field(default=None, max_length=4000)
 
+    @field_validator('full_name')
+    @classmethod
+    def validate_full_name(cls, v: str) -> str:
+        return _require_non_blank(v)
+
 
 class StudentReplaceRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
@@ -156,6 +188,11 @@ class StudentReplaceRequest(BaseModel):
     learning_level: str | None = Field(max_length=100)
     goals: str | None = Field(max_length=4000)
     notes: str | None = Field(max_length=4000)
+
+    @field_validator('full_name')
+    @classmethod
+    def validate_full_name(cls, v: str) -> str:
+        return _require_non_blank(v)
 
 
 class StudentPatchRequest(BaseModel):
@@ -261,6 +298,22 @@ class LessonPatchRequest(BaseModel):
             self.starts_at.tzinfo is None or self.starts_at.utcoffset() is None
         ):
             raise ValueError('starts_at must include timezone offset')
+        return self
+
+
+class LessonListQuery(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    limit: int = Field(default=20, ge=1, le=100)
+    offset: int = Field(default=0, ge=0)
+    student_id: UUID | None = None
+    from_dt: datetime | None = Field(default=None, alias='from')
+    to_dt: datetime | None = Field(default=None, alias='to')
+
+    @model_validator(mode='after')
+    def check_date_range(self) -> 'LessonListQuery':
+        if self.from_dt is not None and self.to_dt is not None and self.to_dt <= self.from_dt:
+            raise ValueError('to must be strictly later than from')
         return self
 
 

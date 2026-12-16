@@ -1264,32 +1264,42 @@ components:
       type: object
       additionalProperties: false
       required:
-      - code
-      - message
-      - timestamp
+      - error
       properties:
-        code:
-          type: string
-          example: INVALID_INPUT
-        message:
-          type: string
-          example: Некорректное значение duration_minutes
-        timestamp:
-          type: string
-          format: date-time
-        details:
-          type: array
-          items:
-            type: object
-            additionalProperties: false
-            required:
-            - field
-            - message
-            properties:
-              field:
-                type: string
-              message:
-                type: string
+        error:
+          type: object
+          additionalProperties: false
+          required:
+          - code
+          - message
+          - requestId
+          - timestamp
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: request validation failed
+            details:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                - field
+                - issue
+                properties:
+                  field:
+                    type: string
+                  issue:
+                    type: string
+            requestId:
+              type: string
+              example: 946e6624-40bc-4e56-abe0-5ddc60f16423
+            timestamp:
+              type: string
+              format: date-time
     StudentListResponse:
       type: object
       additionalProperties: false
@@ -1406,9 +1416,14 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
           example:
-            code: INVALID_INPUT
-            message: Неверный JSON, формат или значение параметра
-            timestamp: '2026-10-21T10:00:00Z'
+            error:
+              code: VALIDATION_ERROR
+              message: request validation failed
+              details:
+              - field: duration_minutes
+                issue: Input should be greater than or equal to 1
+              requestId: 946e6624-40bc-4e56-abe0-5ddc60f16423
+              timestamp: '2026-10-21T10:00:00Z'
     Unauthorized:
       description: Токен отсутствует, истёк или неверны учётные данные
       content:
@@ -1416,9 +1431,12 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
           example:
-            code: UNAUTHENTICATED
-            message: Токен отсутствует, истёк или неверны учётные данные
-            timestamp: '2026-10-21T10:00:00Z'
+            error:
+              code: UNAUTHORIZED
+              message: invalid or missing token
+              details: []
+              requestId: 946e6624-40bc-4e56-abe0-5ddc60f16423
+              timestamp: '2026-10-21T10:00:00Z'
       headers:
         WWW-Authenticate:
           description: Схема аутентификации
@@ -1432,9 +1450,12 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
           example:
-            code: FORBIDDEN
-            message: Роль не разрешает операцию или аккаунт заблокирован
-            timestamp: '2026-10-21T10:00:00Z'
+            error:
+              code: FORBIDDEN
+              message: access denied
+              details: []
+              requestId: 946e6624-40bc-4e56-abe0-5ddc60f16423
+              timestamp: '2026-10-21T10:00:00Z'
     NotFound:
       description: Ресурс не найден или не принадлежит преподавателю
       content:
@@ -1442,9 +1463,12 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
           example:
-            code: NOT_FOUND
-            message: Ресурс не найден или не принадлежит преподавателю
-            timestamp: '2026-10-21T10:00:00Z'
+            error:
+              code: NOT_FOUND
+              message: resource not found
+              details: []
+              requestId: 946e6624-40bc-4e56-abe0-5ddc60f16423
+              timestamp: '2026-10-21T10:00:00Z'
     Conflict:
       description: Конфликт состояния, зависимостей или уникальности
       content:
@@ -1452,9 +1476,12 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
           example:
-            code: CONFLICT
-            message: Конфликт состояния, зависимостей или уникальности
-            timestamp: '2026-10-21T10:00:00Z'
+            error:
+              code: CONFLICT
+              message: resource conflict
+              details: []
+              requestId: 946e6624-40bc-4e56-abe0-5ddc60f16423
+              timestamp: '2026-10-21T10:00:00Z'
     InternalError:
       description: Внутренняя ошибка без раскрытия технических деталей
       content:
@@ -1462,9 +1489,12 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
           example:
-            code: INTERNAL_ERROR
-            message: Внутренняя ошибка без раскрытия технических деталей
-            timestamp: '2026-10-21T10:00:00Z'
+            error:
+              code: INTERNAL_ERROR
+              message: internal server error
+              details: []
+              requestId: 946e6624-40bc-4e56-abe0-5ddc60f16423
+              timestamp: '2026-10-21T10:00:00Z'
   parameters:
     ResourceId:
       name: id

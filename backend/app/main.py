@@ -8,6 +8,7 @@ from backend.app.api.dependencies import Actor
 from backend.app.api.error_handlers import register_exception_handlers
 from backend.app.api.health import router as health_router
 from backend.app.api.lessons import router as lessons_router
+from backend.app.api.middleware import RequestIdMiddleware, configure_logging
 from backend.app.api.students import router as students_router
 from backend.app.api.subjects import router as subjects_router
 from backend.app.config.settings import Settings
@@ -101,6 +102,8 @@ def create_app(
         description='Dailybase Learning Platform API',
         lifespan=lifespan,
     )
+    configure_logging()
+    app.add_middleware(RequestIdMiddleware)
     register_exception_handlers(app)
     app.include_router(health_router)
     app.include_router(subjects_router)

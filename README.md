@@ -137,3 +137,14 @@ docker compose up --build -d
 ```
 
 Подробная таблица бизнес-правил: [docs/LAB7.md](docs/LAB7.md).
+
+## ЛР 8 — валидация и централизованная обработка ошибок
+
+- Все входные DTO используют `ConfigDict(extra='forbid')` (защита от неизвестных полей / mass assignment), ограничения длины/диапазонов и проверки связей полей (`from < to`, часовой пояс `starts_at`, непустой `PATCH`).
+- Все ошибки (включая `RequestValidationError` и неперехваченные `500`) обрабатываются в одном месте ([backend/app/api/error_handlers.py](backend/app/api/error_handlers.py)) в формате `{"error": {"code", "message", "details", "requestId", "timestamp"}}` с заголовком `X-Request-ID`.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest tests/test_validation_errors.py -v
+```
+
+Подробная таблица кодов и правил валидации: [docs/LAB8.md](docs/LAB8.md).

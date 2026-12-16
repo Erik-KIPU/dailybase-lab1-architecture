@@ -5,13 +5,11 @@ import sys
 from pydantic import ValidationError
 import uvicorn
 
+from backend.app.api.middleware import configure_logging
 from backend.app.config.settings import Settings
 from backend.app.main import create_app
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s %(levelname)s %(name)s %(message)s',
-)
+configure_logging()
 logger = logging.getLogger('dailybase.bootstrap')
 
 

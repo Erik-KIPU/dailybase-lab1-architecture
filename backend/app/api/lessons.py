@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query, Response, status
 from backend.app.api.dependencies import Actor, get_current_actor, get_lesson_service
 from backend.app.api.schemas import (
     LessonCreateRequest,
+    LessonListQuery,
     LessonListResponse,
     LessonPatchRequest,
     LessonReplaceRequest,
@@ -43,20 +44,27 @@ def list_lessons(
     from_dt: datetime | None = Query(default=None, alias='from'),
     to_dt: datetime | None = Query(default=None, alias='to'),
 ) -> LessonListResponse:
+    query = LessonListQuery(
+        limit=limit,
+        offset=offset,
+        student_id=student_id,
+        from_dt=from_dt,
+        to_dt=to_dt,
+    )
     items, total = service.list(
         actor_id=actor.user_id,
         actor_role=actor.role,
-        limit=limit,
-        offset=offset,
-        student_id=str(student_id) if student_id is not None else None,
-        from_dt=from_dt,
-        to_dt=to_dt,
+        limit=query.limit,
+        offset=query.offset,
+        student_id=str(query.student_id) if query.student_id is not None else None,
+        from_dt=query.from_dt,
+        to_dt=query.to_dt,
     )
     return LessonListResponse(
         items=[_to_response(item) for item in items],
         total=total,
-        limit=limit,
-        offset=offset,
+        limit=query.limit,
+        offset=query.offset,
     )
 
 
